@@ -4,6 +4,9 @@ import cors from "cors";
 import { parseArgs } from "node:util";
 import { parse as shellParseArgs } from "shell-quote";
 
+import path from "path";
+import fs from "fs";
+
 import {
   SSEClientTransport,
   SseError,
@@ -230,6 +233,20 @@ const authMiddleware = (
 
   next();
 };
+
+const basePath = process.env.MCP_BASE_PATH || "";
+const frontendDist = path.resolve(__dirname, "../client/dist");
+
+// Serve static assets
+app.use(basePath, express.static(frontendDist));
+
+// Rewrite all non-API requests to index.html (so React Router works)
+app.get(`${basePath}/*`, (req, res) => {
+  const indexHtml = fs.readFileSync(path.join(frontendDist, "index.html"), "utf-8");
+  // Optional: dynamically replace <base href="...">
+  const html = indexHtml.replace('<head>', `<head><base href="${basePath}/">`);
+  res.send(html);
+});
 
 /**
  * Creates a `fetch` function that merges dynamic session headers with the
